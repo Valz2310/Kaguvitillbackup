@@ -259,6 +259,29 @@
     border-color: var(--ember);
   }
 
+  .role-tabs{
+    display:flex;
+    gap:10px;
+    padding: 14px 16px 0;
+  }
+  .role-tab{
+    flex:1;
+    text-align:center;
+    padding: 10px;
+    background: var(--panel);
+    border: 1px solid var(--ember-dim);
+    border-radius: 10px;
+    color: var(--muted);
+    font-weight: 800;
+    font-size: 0.88rem;
+    cursor:pointer;
+    letter-spacing: 0.02em;
+  }
+  .role-tab.active{
+    background: var(--ember);
+    color: #1a0f08;
+    border-color: var(--ember);
+  }
   .page-tabs{
     display:flex;
     gap:8px;
@@ -522,14 +545,12 @@
   <div id="conn-status">Connecting…</div>
 </header>
 
-<div class="page-tabs">
-  <div class="page-tab active" data-page="till">Till</div>
-  <div class="page-tab" data-page="dashboard">Dashboard</div>
-  <div class="page-tab" data-page="products">Products</div>
-  <div class="page-tab" data-page="history">History</div>
-  <div class="page-tab" data-page="owed">Change Owed</div>
-  <div class="page-tab" data-page="expenses">Expenses</div>
+<div class="role-tabs">
+  <div class="role-tab active" data-role="cashier">Cashier</div>
+  <div class="role-tab" data-role="admin">Admin</div>
 </div>
+
+<div class="page-tabs" id="page-tabs"></div>
 
 <div class="summary-bar">
   <div class="summary-card sales">
@@ -692,6 +713,124 @@
   </div>
 </div>
 
+<!-- DEBTORS PAGE (money customers owe the business) -->
+<div class="page" id="debtors-page">
+  <div class="inner-page">
+    <div class="card">
+      <label for="d-date">Date</label>
+      <input type="date" id="d-date">
+      <label for="d-name">Debtor name</label>
+      <input type="text" id="d-name" placeholder="e.g. Tafadzwa">
+      <label for="d-amount">Amount owed to you ($)</label>
+      <input type="number" id="d-amount" step="0.01" placeholder="0.00">
+      <label for="d-details">Details</label>
+      <textarea id="d-details" placeholder="e.g. Took food on credit, promised to pay Friday"></textarea>
+      <button onclick="addDebtor()">Log Debtor</button>
+    </div>
+
+    <div class="total-bar">
+      <span>Total owed to you</span>
+      <span id="total-debtors">$0.00</span>
+    </div>
+
+    <div class="filter-row">
+      <button id="d-filter-open" class="active" onclick="setDebtorFilter('open')">Owing</button>
+      <button id="d-filter-settled" onclick="setDebtorFilter('settled')">Settled</button>
+      <button id="d-filter-all" onclick="setDebtorFilter('all')">All</button>
+    </div>
+
+    <input class="search-box" type="text" id="d-search" placeholder="Search by name or date..." oninput="renderDebtors()">
+
+    <div id="debtors-list"></div>
+  </div>
+</div>
+
+<!-- STOCK PAGE (linked to Till sales — auto-deducts as items sell) -->
+<div class="page" id="stock-page">
+  <div class="inner-page">
+    <div class="card">
+      <div class="cat-header">Current Stock Levels</div>
+      <div id="stock-levels" style="margin-top:10px;"></div>
+    </div>
+
+    <div class="card">
+      <div class="cat-header">Set Opening Stock</div>
+      <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">Do this once at the start of the day — it sets the starting count for each item.</div>
+      <label for="st-open-item">Item</label>
+      <input type="text" id="st-open-item" placeholder="e.g. Fizzy 500ml" list="stock-item-names">
+      <label for="st-open-qty">Opening quantity</label>
+      <input type="number" id="st-open-qty" step="1" placeholder="0">
+      <button onclick="setOpeningStock()">Set Opening Stock</button>
+    </div>
+
+    <div class="card">
+      <div class="cat-header">Log Goods Bought (restock)</div>
+      <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">Adds to stock — use whenever you bring in more of an item.</div>
+      <label for="st-buy-item">Item</label>
+      <input type="text" id="st-buy-item" placeholder="e.g. Fizzy 500ml" list="stock-item-names">
+      <label for="st-buy-qty">Quantity bought</label>
+      <input type="number" id="st-buy-qty" step="1" placeholder="0">
+      <label for="st-buy-cost">Cost ($) — optional</label>
+      <input type="number" id="st-buy-cost" step="0.01" placeholder="0.00">
+      <button onclick="logStockBought()">Add to Stock</button>
+    </div>
+
+    <div class="card">
+      <div class="cat-header">Closing Stock Count</div>
+      <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">Count what's physically left and log it — compares against what the system expects, so you catch shortages.</div>
+      <label for="st-close-item">Item</label>
+      <input type="text" id="st-close-item" placeholder="e.g. Fizzy 500ml" list="stock-item-names">
+      <label for="st-close-qty">Counted quantity</label>
+      <input type="number" id="st-close-qty" step="1" placeholder="0">
+      <button onclick="logClosingStock()">Log Closing Count</button>
+    </div>
+
+    <datalist id="stock-item-names"></datalist>
+
+    <div class="cat-header" style="margin: 4px 0 8px;">Stock Activity</div>
+    <input class="search-box" type="text" id="st-search" placeholder="Search by item or date..." oninput="renderStockLog()">
+    <div id="stock-log-list"></div>
+  </div>
+</div>
+
+<!-- STAFF MEAL PAGE -->
+<div class="page" id="staff-meal-page">
+  <div class="inner-page">
+    <div class="card">
+      <div class="cat-header">Log a Staff Meal</div>
+      <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">Removes the item from stock without counting it as a sale — use when staff take food or drinks.</div>
+      <label for="sm-item">Item</label>
+      <input type="text" id="sm-item" placeholder="e.g. Fizzy 500ml" list="stock-item-names">
+      <label for="sm-qty">Quantity taken</label>
+      <input type="number" id="sm-qty" step="1" placeholder="1">
+      <label for="sm-who">Who — optional</label>
+      <input type="text" id="sm-who" placeholder="e.g. Tanaka">
+      <label for="sm-notes">Notes — optional</label>
+      <textarea id="sm-notes"></textarea>
+      <button onclick="logStaffMeal()">Log Staff Meal</button>
+    </div>
+
+    <div class="total-bar">
+      <span>Staff meals today</span>
+      <span id="total-staff-meals-today">0</span>
+    </div>
+
+    <input class="search-box" type="text" id="sm-search" placeholder="Search by item or date..." oninput="renderStaffMeals()">
+    <div id="staff-meal-list"></div>
+  </div>
+</div>
+
+<!-- TIMELINE PAGE (recent activity, so you can tell what you already punched in) -->
+<div class="page" id="timeline-page">
+  <div class="inner-page">
+    <div class="card">
+      <div class="cat-header">Recent Activity</div>
+      <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">Everything you've logged, newest first — a quick way to check whether you already punched something in.</div>
+    </div>
+    <div id="timeline-list"></div>
+  </div>
+</div>
+
 <!-- EXPENSES PAGE -->
 <div class="page" id="expenses-page">
   <div class="inner-page">
@@ -740,10 +879,20 @@ const FIREBASE_CONFIG = {
 
 let db = null;
 let firebaseReady = false;
+let isOnline = navigator.onLine;
 try{
   if(FIREBASE_CONFIG.apiKey && !FIREBASE_CONFIG.apiKey.startsWith('PASTE')){
     firebase.initializeApp(FIREBASE_CONFIG);
     db = firebase.firestore();
+    // Offline persistence: queues writes locally (IndexedDB) when there's no
+    // connection, and auto-syncs them the moment the device is back online —
+    // including surviving a page reload while still offline.
+    db.enablePersistence({ synchronizeTabs: true }).catch(err=>{
+      console.warn('Offline persistence not enabled:', err.code);
+      // Common reasons: multiple tabs open (synchronizeTabs handles most cases)
+      // or a very old/unsupported browser — the app still works, just without
+      // surviving a reload while offline.
+    });
     firebaseReady = true;
   }
 }catch(e){ console.error('Firebase init failed:', e); firebaseReady = false; }
@@ -754,6 +903,15 @@ function setConnStatus(text, ok){
   el.textContent = text;
   el.style.color = ok ? 'var(--good)' : 'var(--warn)';
 }
+
+window.addEventListener('online', ()=>{
+  isOnline = true;
+  if(firebaseReady) setConnStatus('● Back online — syncing…', true);
+});
+window.addEventListener('offline', ()=>{
+  isOnline = false;
+  if(firebaseReady) setConnStatus('⚠ Offline — orders are saving on this device and will sync once you\'re back online', false);
+});
 
 if(!firebaseReady){
   setConnStatus('⚠ Firebase not set up — edit FIREBASE_CONFIG at the top of this file. Running local-only (this device only).', false);
@@ -964,6 +1122,8 @@ function completeOrder(){
     updateSummary();
     renderDashboard();
   }
+  deductStockForSale(items);
+  logActivity(`Order completed: $${total.toFixed(2)} (${items.reduce((s,i)=>s+i.qty,0)} items)`);
 
   order = {};
   currentPayment = 'cash';
@@ -1006,17 +1166,53 @@ function renderReceipt(){
   document.getElementById('grandTotal').textContent = '$' + total.toFixed(2);
 }
 
-/* ================= PAGE NAVIGATION ================= */
-document.querySelectorAll('.page-tab').forEach(tab=>{
-  tab.addEventListener('click', ()=>{
-    document.querySelectorAll('.page-tab').forEach(t=>t.classList.remove('active'));
-    document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
-    tab.classList.add('active');
-    document.getElementById(tab.dataset.page + '-page').classList.add('active');
-    if(tab.dataset.page==='dashboard') renderDashboard();
-    if(tab.dataset.page==='products') renderProductsPage();
+/* ================= PAGE NAVIGATION (role-based) ================= */
+const CASHIER_TABS = [
+  { key:'till', label:'Till' },
+  { key:'debtors', label:'Debtors' },
+  { key:'owed', label:'Change Owed' },
+  { key:'expenses', label:'Expenses' },
+  { key:'stock', label:'Stock' },
+  { key:'staff-meal', label:'Staff Meal' },
+  { key:'timeline', label:'Timeline' },
+  { key:'history', label:'History' }
+];
+const ADMIN_TABS = [
+  { key:'dashboard', label:'Dashboard' },
+  { key:'products', label:'Products' }
+];
+let currentRole = 'cashier';
+
+function selectPage(pageKey){
+  document.querySelectorAll('#page-tabs .page-tab').forEach(t=>{
+    t.classList.toggle('active', t.dataset.page===pageKey);
+  });
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  const pageEl = document.getElementById(pageKey + '-page');
+  if(pageEl) pageEl.classList.add('active');
+  if(pageKey==='dashboard') renderDashboard();
+  if(pageKey==='products') renderProductsPage();
+}
+
+function renderPageTabs(){
+  const container = document.getElementById('page-tabs');
+  const tabs = currentRole==='cashier' ? CASHIER_TABS : ADMIN_TABS;
+  container.innerHTML = tabs.map((t,i)=>`<div class="page-tab${i===0?' active':''}" data-page="${t.key}">${t.label}</div>`).join('');
+  container.querySelectorAll('.page-tab').forEach(tab=>{
+    tab.addEventListener('click', ()=> selectPage(tab.dataset.page));
+  });
+  selectPage(tabs[0].key);
+}
+
+document.querySelectorAll('.role-tab').forEach(rt=>{
+  rt.addEventListener('click', ()=>{
+    currentRole = rt.dataset.role;
+    document.querySelectorAll('.role-tab').forEach(r=>r.classList.toggle('active', r===rt));
+    renderPageTabs();
   });
 });
+
+renderPageTabs();
 
 /* ================= DATA STATE ================= */
 let owedList = [];
@@ -1026,6 +1222,16 @@ let owedFilter = 'open';
 let openPayForm = null;
 let openEditForm = null;
 
+let debtorsList = [];
+let debtorFilter = 'open';
+let openDebtorPayForm = null;
+let openDebtorEditForm = null;
+
+let stockItemsList = [];   // [{id, name, qty}] current on-hand levels
+let stockLogList = [];     // ledger: opening / bought / sold / staff-meal / closing-count
+let staffMealsList = [];
+let activityLogList = [];
+
 let currentShiftId = 1;
 let shiftStartAt = Date.now();
 let shiftsList = [];
@@ -1033,6 +1239,7 @@ let shiftsList = [];
 function todayStr(){ return new Date().toISOString().split('T')[0]; }
 document.getElementById('o-date').value = todayStr();
 document.getElementById('e-date').value = todayStr();
+document.getElementById('d-date').value = todayStr();
 
 function setStatus(msg, isErr){
   const s = document.getElementById('status');
@@ -1045,6 +1252,11 @@ function setStatus(msg, isErr){
 function saveOwedLocal(){ try{ localStorage.setItem('kaguvi-change-owed', JSON.stringify(owedList)); }catch(e){} }
 function saveExpensesLocal(){ try{ localStorage.setItem('kaguvi-expenses', JSON.stringify(expensesList)); }catch(e){} }
 function saveOrdersLocal(){ try{ localStorage.setItem('kaguvi-orders', JSON.stringify(ordersList)); }catch(e){} }
+function saveDebtorsLocal(){ try{ localStorage.setItem('kaguvi-debtors', JSON.stringify(debtorsList)); }catch(e){} }
+function saveStockItemsLocal(){ try{ localStorage.setItem('kaguvi-stock-items', JSON.stringify(stockItemsList)); }catch(e){} }
+function saveStockLogLocal(){ try{ localStorage.setItem('kaguvi-stock-log', JSON.stringify(stockLogList)); }catch(e){} }
+function saveStaffMealsLocal(){ try{ localStorage.setItem('kaguvi-staff-meals', JSON.stringify(staffMealsList)); }catch(e){} }
+function saveActivityLogLocal(){ try{ localStorage.setItem('kaguvi-activity-log', JSON.stringify(activityLogList)); }catch(e){} }
 function saveShiftsLocal(){
   try{
     localStorage.setItem('kaguvi-shifts', JSON.stringify(shiftsList));
@@ -1058,6 +1270,11 @@ function loadLocalData(){
   try{ const o = localStorage.getItem('kaguvi-change-owed'); owedList = o ? JSON.parse(o) : []; }catch(e){ owedList=[]; }
   try{ const ex = localStorage.getItem('kaguvi-expenses'); expensesList = ex ? JSON.parse(ex) : []; }catch(e){ expensesList=[]; }
   try{ const ord = localStorage.getItem('kaguvi-orders'); ordersList = ord ? JSON.parse(ord) : []; }catch(e){ ordersList=[]; }
+  try{ const db = localStorage.getItem('kaguvi-debtors'); debtorsList = db ? JSON.parse(db) : []; }catch(e){ debtorsList=[]; }
+  try{ const si = localStorage.getItem('kaguvi-stock-items'); stockItemsList = si ? JSON.parse(si) : []; }catch(e){ stockItemsList=[]; }
+  try{ const sl = localStorage.getItem('kaguvi-stock-log'); stockLogList = sl ? JSON.parse(sl) : []; }catch(e){ stockLogList=[]; }
+  try{ const smv = localStorage.getItem('kaguvi-staff-meals'); staffMealsList = smv ? JSON.parse(smv) : []; }catch(e){ staffMealsList=[]; }
+  try{ const al = localStorage.getItem('kaguvi-activity-log'); activityLogList = al ? JSON.parse(al) : []; }catch(e){ activityLogList=[]; }
   try{ const cs = localStorage.getItem('kaguvi-current-shift'); currentShiftId = cs ? parseInt(cs,10) : 1; }catch(e){ currentShiftId=1; }
   try{ const ss = localStorage.getItem('kaguvi-shift-start'); shiftStartAt = ss ? parseInt(ss,10) : Date.now(); if(!ss) localStorage.setItem('kaguvi-shift-start', shiftStartAt); }catch(e){ shiftStartAt=Date.now(); }
   try{ const sh = localStorage.getItem('kaguvi-shifts'); shiftsList = sh ? JSON.parse(sh) : []; }catch(e){ shiftsList=[]; }
@@ -1065,6 +1282,7 @@ function loadLocalData(){
   activeCategory = Object.keys(MENU)[0];
   renderTabs(); renderGrid(); renderReceipt();
   renderOwed(); renderExpenses(); renderHistory(); renderDashboard();
+  renderDebtors(); renderStockLevels(); renderStockLog(); renderStaffMeals(); renderTimeline();
   setConnStatus('Local-only mode (no Firebase configured)', false);
 }
 
@@ -1112,6 +1330,32 @@ function startFirebaseSync(){
   db.collection('shifts').orderBy('closedAt','desc').onSnapshot(snap=>{
     shiftsList = snap.docs.map(d=>({ id: d.id, ...d.data() }));
     renderDashboard();
+  }, err=>console.error(err));
+
+  db.collection('debtors').orderBy('createdAt','desc').onSnapshot(snap=>{
+    debtorsList = snap.docs.map(d=>({ id: d.id, ...d.data() }));
+    renderDebtors();
+  }, err=>console.error(err));
+
+  db.collection('stockItems').onSnapshot(snap=>{
+    stockItemsList = snap.docs.map(d=>({ id: d.id, ...d.data() }));
+    renderStockLevels();
+    populateStockDatalist();
+  }, err=>console.error(err));
+
+  db.collection('stockLog').orderBy('timestamp','desc').limit(200).onSnapshot(snap=>{
+    stockLogList = snap.docs.map(d=>({ id: d.id, ...d.data() }));
+    renderStockLog();
+  }, err=>console.error(err));
+
+  db.collection('staffMeals').orderBy('timestamp','desc').onSnapshot(snap=>{
+    staffMealsList = snap.docs.map(d=>({ id: d.id, ...d.data() }));
+    renderStaffMeals();
+  }, err=>console.error(err));
+
+  db.collection('activityLog').orderBy('timestamp','desc').limit(60).onSnapshot(snap=>{
+    activityLogList = snap.docs.map(d=>({ id: d.id, ...d.data() }));
+    renderTimeline();
   }, err=>console.error(err));
 }
 
@@ -1236,6 +1480,7 @@ function closeShift(){
     renderDashboard();
   }
   setStatus('Shift closed ✓ Fresh shift started.');
+  logActivity(`Shift #${currentShiftId} closed — $${stats.total.toFixed(2)} sales, ${stats.items} items, ${stats.customers} customers`);
 }
 
 /* ---- Products (add / edit / delete menu items) ---- */
@@ -1257,22 +1502,61 @@ function renderProductsPage(selectCat){
     list.innerHTML = '<div class="empty-state">No products yet. Add one above.</div>';
     return;
   }
-  list.innerHTML = cats.map(cat=>{
+  list.innerHTML = cats.map((cat, idx)=>{
     const rows = (MENU[cat]||[]).map(p=>`
       <div class="prod-row" data-id="${p.id}">
         <input class="prod-name" value="${escapeAttr(p.name)}" onchange="updateProduct('${p.id}')">
         <input class="prod-price" type="number" step="0.01" value="${p.price}" onchange="updateProduct('${p.id}')">
         <button class="del-entry-btn" onclick="deleteProduct('${p.id}')">✕</button>
       </div>`).join('');
+    const renameForm = openRenameCategory===cat ? `
+      <div class="inline-form">
+        <label>Category name</label>
+        <input type="text" id="rename-cat-${idx}" value="${escapeAttr(cat)}">
+        <div class="btn-row">
+          <button class="pay-btn" onclick="submitRenameCategory('${escapeAttr(cat)}', ${idx})">Save</button>
+          <button class="edit-btn" onclick="toggleRenameCategory('${escapeAttr(cat)}')">Cancel</button>
+        </div>
+      </div>` : '';
     return `
       <div class="card">
         <div class="prod-card-header">
           <div class="cat-header">${escapeHtml(cat)}</div>
-          <button onclick="deleteCategory('${escapeAttr(cat)}')">Remove category</button>
+          <div style="display:flex;gap:6px;">
+            <button onclick="toggleRenameCategory('${escapeAttr(cat)}')">Rename</button>
+            <button onclick="deleteCategory('${escapeAttr(cat)}')">Remove</button>
+          </div>
         </div>
+        ${renameForm}
         ${rows || '<div class="empty-state">No products in this category yet.</div>'}
       </div>`;
   }).join('');
+}
+
+let openRenameCategory = null;
+function toggleRenameCategory(cat){
+  openRenameCategory = openRenameCategory===cat ? null : cat;
+  renderProductsPage(cat);
+}
+
+function submitRenameCategory(oldCat, idx){
+  const input = document.getElementById('rename-cat-'+idx);
+  if(!input) return;
+  const newName = input.value.trim();
+  if(!newName){ setStatus('Enter a category name', true); return; }
+  if(newName === oldCat){ openRenameCategory = null; renderProductsPage(oldCat); return; }
+  if(MENU[newName]){
+    MENU[newName] = MENU[newName].concat(MENU[oldCat] || []);
+  } else {
+    MENU[newName] = MENU[oldCat] || [];
+  }
+  delete MENU[oldCat];
+  if(activeCategory===oldCat) activeCategory = newName;
+  saveMenu();
+  openRenameCategory = null;
+  renderTabs(); renderGrid(); renderReceipt();
+  renderProductsPage(newName);
+  setStatus('Category renamed ✓');
 }
 
 function submitNewProduct(){
@@ -1374,6 +1658,7 @@ function addOwed(){
     saveOwedLocal();
     renderOwed();
   }
+  logActivity(`Change owed logged: ${name} — $${amount.toFixed(2)}`);
 
   document.getElementById('o-name').value = '';
   document.getElementById('o-amount').value = '';
@@ -1522,6 +1807,435 @@ function renderOwed(){
   }).join('');
 }
 
+/* ---- Activity log (timeline — "did I already punch this in?") ---- */
+function logActivity(summary){
+  const entry = { summary, timestamp: Date.now() };
+  if(firebaseReady){
+    db.collection('activityLog').add(entry).catch(e=>console.error(e));
+  } else {
+    activityLogList.unshift({ id: Date.now()+'-'+Math.random().toString(36).slice(2,6), ...entry });
+    activityLogList = activityLogList.slice(0, 100);
+    saveActivityLogLocal();
+    renderTimeline();
+  }
+}
+
+function timeAgo(ts){
+  const diff = Math.max(0, Date.now() - ts);
+  const mins = Math.floor(diff/60000);
+  if(mins < 1) return 'Just now';
+  if(mins < 60) return mins + ' min' + (mins===1?'':'s') + ' ago';
+  const hrs = Math.floor(mins/60);
+  if(hrs < 24) return hrs + ' hour' + (hrs===1?'':'s') + ' ago';
+  const days = Math.floor(hrs/24);
+  if(days < 7) return days + ' day' + (days===1?'':'s') + ' ago';
+  return formatDateTime(ts);
+}
+
+function renderTimeline(){
+  const list = document.getElementById('timeline-list');
+  if(!list) return;
+  const sorted = activityLogList.slice().sort((a,b)=> (b.timestamp||0)-(a.timestamp||0));
+  if(sorted.length===0){
+    list.innerHTML = '<div class="empty-state">Nothing logged yet — actions you take will show up here.</div>';
+    return;
+  }
+  list.innerHTML = sorted.map(a=>`
+    <div class="entry">
+      <div class="entry-top">
+        <span class="entry-name" style="font-size:0.9rem;">${escapeHtml(a.summary)}</span>
+        <span class="entry-date">${timeAgo(a.timestamp)}</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+/* ---- Debtors (customers who owe the business money) ---- */
+function addDebtor(){
+  const date = document.getElementById('d-date').value;
+  const name = document.getElementById('d-name').value.trim();
+  const amount = parseFloat(document.getElementById('d-amount').value);
+  const details = document.getElementById('d-details').value.trim();
+
+  if(!date || !name || isNaN(amount) || amount<=0){
+    setStatus('Please fill in date, name, and a valid amount', true);
+    return;
+  }
+  const entry = { date, name, original: amount, remaining: amount, details, payments: [], createdAt: Date.now() };
+
+  if(firebaseReady){
+    db.collection('debtors').add(entry).catch(e=>{ console.error(e); setStatus('Could not save (check Firebase)', true); });
+  } else {
+    debtorsList.unshift({ id: Date.now(), ...entry });
+    saveDebtorsLocal();
+    renderDebtors();
+  }
+  logActivity(`Debtor logged: ${name} owes $${amount.toFixed(2)}`);
+
+  document.getElementById('d-name').value = '';
+  document.getElementById('d-amount').value = '';
+  document.getElementById('d-details').value = '';
+  setStatus('Saved ✓');
+}
+
+function setDebtorFilter(f){
+  debtorFilter = f;
+  document.getElementById('d-filter-open').classList.toggle('active', f==='open');
+  document.getElementById('d-filter-settled').classList.toggle('active', f==='settled');
+  document.getElementById('d-filter-all').classList.toggle('active', f==='all');
+  renderDebtors();
+}
+
+function toggleDebtorPayForm(id){
+  openDebtorPayForm = openDebtorPayForm===id ? null : id;
+  openDebtorEditForm = null;
+  renderDebtors();
+}
+function toggleDebtorEditForm(id){
+  openDebtorEditForm = openDebtorEditForm===id ? null : id;
+  openDebtorPayForm = null;
+  renderDebtors();
+}
+
+function submitDebtorPayment(id){
+  const input = document.getElementById('d-pay-amount-'+id);
+  const amt = parseFloat(input.value);
+  const entry = debtorsList.find(o=>String(o.id)===String(id));
+  if(!entry) return;
+  if(isNaN(amt) || amt<=0){ setStatus('Enter a valid amount received', true); return; }
+  const newRemaining = Math.max(0, +(entry.remaining - amt).toFixed(2));
+  const newPayments = [...(entry.payments||[]), { date: todayStr(), amount: amt }];
+
+  if(firebaseReady){
+    db.collection('debtors').doc(id).update({ remaining: newRemaining, payments: newPayments })
+      .catch(e=>{ console.error(e); setStatus('Could not save payment', true); });
+  } else {
+    entry.remaining = newRemaining;
+    entry.payments = newPayments;
+    saveDebtorsLocal();
+    renderDebtors();
+  }
+  logActivity(`Received $${amt.toFixed(2)} from debtor ${entry.name}`);
+  openDebtorPayForm = null;
+  setStatus('Payment recorded ✓');
+}
+
+function submitDebtorEdit(id){
+  const entry = debtorsList.find(o=>String(o.id)===String(id));
+  if(!entry) return;
+  const name = document.getElementById('d-edit-name-'+id).value.trim();
+  const remaining = parseFloat(document.getElementById('d-edit-remaining-'+id).value);
+  const details = document.getElementById('d-edit-details-'+id).value.trim();
+  if(!name || isNaN(remaining) || remaining<0){ setStatus('Enter a valid name and remaining amount', true); return; }
+
+  if(firebaseReady){
+    db.collection('debtors').doc(id).update({ name, remaining, details })
+      .catch(e=>{ console.error(e); setStatus('Could not save', true); });
+  } else {
+    entry.name = name; entry.remaining = remaining; entry.details = details;
+    saveDebtorsLocal();
+    renderDebtors();
+  }
+  openDebtorEditForm = null;
+  setStatus('Updated ✓');
+}
+
+function deleteDebtor(id){
+  if(firebaseReady){
+    db.collection('debtors').doc(id).delete().catch(e=>console.error(e));
+  } else {
+    debtorsList = debtorsList.filter(o=>String(o.id)!==String(id));
+    saveDebtorsLocal();
+    renderDebtors();
+  }
+}
+
+function renderDebtors(){
+  const list = document.getElementById('debtors-list');
+  if(!list) return;
+  const q = document.getElementById('d-search').value.toLowerCase();
+
+  let filtered = debtorsList.filter(o=> o.name.toLowerCase().includes(q) || o.date.includes(q));
+  if(debtorFilter==='open') filtered = filtered.filter(o=>o.remaining>0);
+  if(debtorFilter==='settled') filtered = filtered.filter(o=>o.remaining<=0);
+  filtered = filtered.sort((a,b)=> b.date.localeCompare(a.date) || (b.createdAt||0)-(a.createdAt||0));
+
+  const totalDebtors = debtorsList.reduce((s,o)=>s+o.remaining, 0);
+  document.getElementById('total-debtors').textContent = '$' + totalDebtors.toFixed(2);
+
+  if(filtered.length===0){
+    list.innerHTML = '<div class="empty-state">Nothing here yet.</div>';
+    return;
+  }
+
+  list.innerHTML = filtered.map(o=>{
+    const settled = o.remaining<=0;
+    const payments = o.payments || [];
+    const paymentsHtml = payments.length
+      ? `<div class="payment-log">${payments.map(p=>`<div>Received $${p.amount.toFixed(2)} on ${formatDate(p.date)}</div>`).join('')}</div>`
+      : '';
+    const payForm = openDebtorPayForm===o.id ? `
+      <div class="inline-form">
+        <label>Amount received now ($)</label>
+        <input type="number" step="0.01" id="d-pay-amount-${o.id}" placeholder="0.00">
+        <div class="btn-row">
+          <button class="pay-btn" onclick="submitDebtorPayment('${o.id}')">Confirm</button>
+          <button class="edit-btn" onclick="toggleDebtorPayForm('${o.id}')">Cancel</button>
+        </div>
+      </div>` : '';
+    const editForm = openDebtorEditForm===o.id ? `
+      <div class="inline-form">
+        <label>Name</label>
+        <input type="text" id="d-edit-name-${o.id}" value="${escapeAttr(o.name)}">
+        <label>Remaining owed to you ($)</label>
+        <input type="number" step="0.01" id="d-edit-remaining-${o.id}" value="${o.remaining}">
+        <label>Details</label>
+        <textarea id="d-edit-details-${o.id}">${escapeHtml(o.details)}</textarea>
+        <div class="btn-row">
+          <button class="pay-btn" onclick="submitDebtorEdit('${o.id}')">Save</button>
+          <button class="edit-btn" onclick="toggleDebtorEditForm('${o.id}')">Cancel</button>
+        </div>
+      </div>` : '';
+
+    return `
+    <div class="entry ${settled?'settled':''}">
+      <div class="entry-top">
+        <span class="entry-name">${escapeHtml(o.name)}${settled?'<span class="badge-settled">Settled</span>':''}</span>
+        <span class="entry-date">${formatDate(o.date)}</span>
+      </div>
+      ${o.details ? `<div class="entry-details">${escapeHtml(o.details)}</div>` : ''}
+      <div class="amount-row">
+        <span>Original: $${o.original.toFixed(2)}</span>
+        <span class="remaining ${settled?'zero':''}">${settled ? 'Paid in full' : 'Owes you: $'+o.remaining.toFixed(2)}</span>
+      </div>
+      ${paymentsHtml}
+      <div class="btn-row">
+        ${!settled ? `<button class="pay-btn" onclick="toggleDebtorPayForm('${o.id}')">Record Payment</button>` : ''}
+        <button class="edit-btn" onclick="toggleDebtorEditForm('${o.id}')">Edit</button>
+        <button class="del-entry-btn" onclick="deleteDebtor('${o.id}')">Delete</button>
+      </div>
+      ${payForm}
+      ${editForm}
+    </div>`;
+  }).join('');
+}
+
+/* ---- Stock (linked to Till sales — auto-deducts as items sell) ---- */
+function findStockItemByName(name){
+  const n = name.trim().toLowerCase();
+  return stockItemsList.find(s=>s.name.toLowerCase()===n) || null;
+}
+
+function populateStockDatalist(){
+  const dl = document.getElementById('stock-item-names');
+  if(!dl) return;
+  dl.innerHTML = stockItemsList.map(s=>`<option value="${escapeAttr(s.name)}"></option>`).join('');
+}
+
+function writeStockQty(item, newQty){
+  if(firebaseReady){
+    if(item.id){
+      return db.collection('stockItems').doc(item.id).update({ qty: newQty });
+    } else {
+      return db.collection('stockItems').add({ name: item.name, qty: newQty });
+    }
+  } else {
+    const existing = stockItemsList.find(s=>s.name.toLowerCase()===item.name.toLowerCase());
+    if(existing) existing.qty = newQty;
+    else stockItemsList.push({ id: Date.now()+'-'+Math.random().toString(36).slice(2,6), name: item.name, qty: newQty });
+    saveStockItemsLocal();
+    renderStockLevels();
+    populateStockDatalist();
+    return Promise.resolve();
+  }
+}
+
+function logStockEntry(entry){
+  entry.timestamp = Date.now();
+  entry.date = todayStr();
+  if(firebaseReady){
+    db.collection('stockLog').add(entry).catch(e=>console.error(e));
+  } else {
+    stockLogList.unshift({ id: Date.now()+'-'+Math.random().toString(36).slice(2,6), ...entry });
+    saveStockLogLocal();
+    renderStockLog();
+  }
+}
+
+function setOpeningStock(){
+  const name = document.getElementById('st-open-item').value.trim();
+  const qty = parseFloat(document.getElementById('st-open-qty').value);
+  if(!name || isNaN(qty) || qty<0){ setStatus('Enter a valid item and quantity', true); return; }
+  const existing = findStockItemByName(name);
+  writeStockQty(existing || { name }, qty);
+  logStockEntry({ itemName: name, type: 'opening', qty });
+  logActivity(`Opening stock set: ${name} = ${qty}`);
+  document.getElementById('st-open-item').value = '';
+  document.getElementById('st-open-qty').value = '';
+  setStatus('Opening stock set ✓');
+}
+
+function logStockBought(){
+  const name = document.getElementById('st-buy-item').value.trim();
+  const qty = parseFloat(document.getElementById('st-buy-qty').value);
+  const cost = parseFloat(document.getElementById('st-buy-cost').value);
+  if(!name || isNaN(qty) || qty<=0){ setStatus('Enter a valid item and quantity', true); return; }
+  const existing = findStockItemByName(name);
+  const newQty = (existing ? existing.qty : 0) + qty;
+  writeStockQty(existing || { name }, newQty);
+  logStockEntry({ itemName: name, type: 'bought', qty, cost: isNaN(cost) ? null : cost });
+  logActivity(`Stock bought: +${qty} ${name}`);
+  document.getElementById('st-buy-item').value = '';
+  document.getElementById('st-buy-qty').value = '';
+  document.getElementById('st-buy-cost').value = '';
+  setStatus('Added to stock ✓');
+}
+
+function logClosingStock(){
+  const name = document.getElementById('st-close-item').value.trim();
+  const qty = parseFloat(document.getElementById('st-close-qty').value);
+  if(!name || isNaN(qty) || qty<0){ setStatus('Enter a valid item and quantity', true); return; }
+  const existing = findStockItemByName(name);
+  const expected = existing ? existing.qty : null;
+  const variance = expected===null ? null : +(qty - expected).toFixed(2);
+  logStockEntry({ itemName: name, type: 'closing-count', qty, expected, variance });
+  logActivity(`Closing count: ${name} = ${qty}${variance!==null ? ` (variance ${variance>=0?'+':''}${variance})` : ''}`);
+  document.getElementById('st-close-item').value = '';
+  document.getElementById('st-close-qty').value = '';
+  setStatus('Closing count logged ✓');
+}
+
+/* Called automatically from completeOrder() to deduct sold items from tracked stock */
+function deductStockForSale(items){
+  items.forEach(i=>{
+    const existing = findStockItemByName(i.name);
+    if(!existing) return; // only tracked items get deducted
+    const newQty = existing.qty - i.qty;
+    writeStockQty(existing, newQty);
+    logStockEntry({ itemName: existing.name, type: 'sold', qty: i.qty });
+  });
+}
+
+function renderStockLevels(){
+  const el = document.getElementById('stock-levels');
+  if(!el) return;
+  if(stockItemsList.length===0){
+    el.innerHTML = '<div class="empty-state">No stock items tracked yet — set an opening stock below to start tracking one.</div>';
+    return;
+  }
+  const sorted = stockItemsList.slice().sort((a,b)=>a.name.localeCompare(b.name));
+  el.innerHTML = sorted.map(s=>`
+    <div class="hour-row">
+      <div class="hour-label" style="width:auto;flex:1;color:var(--text);">${escapeHtml(s.name)}</div>
+      <div class="hour-val" style="width:auto;color:${s.qty<=0 ? 'var(--danger)' : 'var(--good)'}">${s.qty}</div>
+    </div>
+  `).join('');
+}
+
+function renderStockLog(){
+  const list = document.getElementById('stock-log-list');
+  if(!list) return;
+  const q = document.getElementById('st-search').value.toLowerCase();
+  const filtered = stockLogList
+    .filter(l=> l.itemName.toLowerCase().includes(q) || (l.date||'').includes(q))
+    .sort((a,b)=> (b.timestamp||0)-(a.timestamp||0));
+
+  if(filtered.length===0){
+    list.innerHTML = '<div class="empty-state">No stock activity yet.</div>';
+    return;
+  }
+
+  const typeLabel = { opening:'Opening stock set', bought:'Bought (restock)', sold:'Sold via Till', 'staff-meal':'Staff meal', 'closing-count':'Closing count' };
+  list.innerHTML = filtered.slice(0,150).map(l=>{
+    let detail = `${typeLabel[l.type]||l.type}: ${l.qty}`;
+    if(l.type==='bought' && l.cost) detail += ` · cost $${(+l.cost).toFixed(2)}`;
+    if(l.type==='closing-count' && l.variance!==null && l.variance!==undefined){
+      detail += ` · expected ${l.expected} · variance ${l.variance>=0?'+':''}${l.variance}`;
+    }
+    return `
+    <div class="entry">
+      <div class="entry-top">
+        <span class="entry-name" style="font-size:0.9rem;">${escapeHtml(l.itemName)}</span>
+        <span class="entry-date">${formatDate(l.date)}</span>
+      </div>
+      <div class="entry-meta">${detail}</div>
+    </div>`;
+  }).join('');
+}
+
+/* ---- Staff Meal (removes stock without counting as a sale) ---- */
+function logStaffMeal(){
+  const name = document.getElementById('sm-item').value.trim();
+  const qty = parseFloat(document.getElementById('sm-qty').value);
+  const who = document.getElementById('sm-who').value.trim();
+  const notes = document.getElementById('sm-notes').value.trim();
+  if(!name || isNaN(qty) || qty<=0){ setStatus('Enter a valid item and quantity', true); return; }
+
+  const entry = { date: todayStr(), timestamp: Date.now(), itemName: name, qty, who, notes };
+  if(firebaseReady){
+    db.collection('staffMeals').add(entry).catch(e=>{ console.error(e); setStatus('Could not save', true); });
+  } else {
+    staffMealsList.unshift({ id: Date.now()+'-'+Math.random().toString(36).slice(2,6), ...entry });
+    saveStaffMealsLocal();
+    renderStaffMeals();
+  }
+
+  const existing = findStockItemByName(name);
+  if(existing){
+    writeStockQty(existing, existing.qty - qty);
+    logStockEntry({ itemName: existing.name, type: 'staff-meal', qty });
+  }
+  logActivity(`Staff meal: ${qty} x ${name}${who ? ' — ' + who : ''}`);
+
+  document.getElementById('sm-item').value = '';
+  document.getElementById('sm-qty').value = '';
+  document.getElementById('sm-who').value = '';
+  document.getElementById('sm-notes').value = '';
+  setStatus('Staff meal logged ✓');
+}
+
+function deleteStaffMeal(id){
+  if(firebaseReady){
+    db.collection('staffMeals').doc(id).delete().catch(e=>console.error(e));
+  } else {
+    staffMealsList = staffMealsList.filter(m=>String(m.id)!==String(id));
+    saveStaffMealsLocal();
+    renderStaffMeals();
+  }
+}
+
+function renderStaffMeals(){
+  const list = document.getElementById('staff-meal-list');
+  if(!list) return;
+  const q = document.getElementById('sm-search').value.toLowerCase();
+  const filtered = staffMealsList
+    .filter(m=> m.itemName.toLowerCase().includes(q) || m.date.includes(q))
+    .sort((a,b)=> (b.timestamp||0)-(a.timestamp||0));
+
+  const today = todayStr();
+  const todayCount = staffMealsList.filter(m=>m.date===today).reduce((s,m)=>s+m.qty,0);
+  document.getElementById('total-staff-meals-today').textContent = todayCount;
+
+  if(filtered.length===0){
+    list.innerHTML = '<div class="empty-state">No staff meals logged yet.</div>';
+    return;
+  }
+
+  list.innerHTML = filtered.map(m=>`
+    <div class="entry expense">
+      <div class="entry-top">
+        <span class="entry-name">${m.qty} x ${escapeHtml(m.itemName)}</span>
+        <span class="entry-date">${formatDate(m.date)}</span>
+      </div>
+      ${m.who ? `<div class="entry-meta">Taken by: ${escapeHtml(m.who)}</div>` : ''}
+      ${m.notes ? `<div class="entry-details">${escapeHtml(m.notes)}</div>` : ''}
+      <div class="btn-row">
+        <button class="del-entry-btn" onclick="deleteStaffMeal('${m.id}')">Delete</button>
+      </div>
+    </div>
+  `).join('');
+}
+
 /* ---- Expenses ---- */
 function addExpense(){
   const date = document.getElementById('e-date').value;
@@ -1542,6 +2256,7 @@ function addExpense(){
     saveExpensesLocal();
     renderExpenses();
   }
+  logActivity(`Expense logged: ${name} — $${amount.toFixed(2)}`);
 
   document.getElementById('e-name').value = '';
   document.getElementById('e-amount').value = '';
