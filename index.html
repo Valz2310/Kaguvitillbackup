@@ -1080,7 +1080,7 @@ function startFirebaseSync(){
     if(!activeCategory || !MENU[activeCategory]) activeCategory = Object.keys(MENU)[0];
     renderTabs(); renderGrid(); renderReceipt();
     if(document.getElementById('products-page').classList.contains('active')) renderProductsPage();
-  }, err=>{ console.error(err); setConnStatus('⚠ Firebase error — check console & security rules', false); });
+  }, err=>{ console.error(err); setConnStatus('⚠ Firebase error: ' + (err && err.message ? err.message : String(err)), false); });
 
   db.collection('meta').doc('shift').onSnapshot(doc=>{
     if(doc.exists){
@@ -1097,7 +1097,7 @@ function startFirebaseSync(){
     ordersList = snap.docs.map(d=>({ id: d.id, ...d.data() }));
     renderHistory(); updateSummary(); renderDashboard();
     setConnStatus('● Live — synced with Firebase', true);
-  }, err=>{ console.error(err); setConnStatus('⚠ Firebase error — check console & security rules', false); });
+  }, err=>{ console.error(err); setConnStatus('⚠ Firebase error: ' + (err && err.message ? err.message : String(err)), false); });
 
   db.collection('owed').orderBy('createdAt','desc').onSnapshot(snap=>{
     owedList = snap.docs.map(d=>({ id: d.id, ...d.data() }));
